@@ -22,7 +22,8 @@ use Throwable;
 
 /**
  * Syncs one record. The model is re-read when the job runs, so it sends the latest values. On 429 the job is
- * released for HubSpot's Retry-After instead of failing; it gives up after 6 hours or 3 real errors.
+ * released for HubSpot's Retry-After instead of failing; it gives up after 6 hours or 3 unexpected exceptions
+ * (a HubSpot error such as an invalid value marks the object failed at once, without failing the job).
  */
 class SyncRecordToCrm implements ShouldBeUnique, ShouldQueue
 {
@@ -65,7 +66,7 @@ class SyncRecordToCrm implements ShouldBeUnique, ShouldQueue
         $crm->driver()->waitOnRateLimit(false);
 
         try {
-            $syncer->sync($this->record, $this->force, $this->objects);
+            $syncer->sync($this->record, $this->force, $this->objects, inQueue: true);
         } catch (RateLimitedException $e) {
             $this->release($e->retryAfter);
         } finally {

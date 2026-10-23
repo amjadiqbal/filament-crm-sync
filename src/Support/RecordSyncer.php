@@ -23,20 +23,24 @@ class RecordSyncer
     /**
      * @param  array<int, string>|null  $objects
      *
-     * @throws RateLimitedException when the driver does not wait on 429 (queued syncs): the job retries later.
+     * A rate limit (429) the driver did not wait out is handled by where the sync runs. In a queued job ($inQueue) it is
+     * rethrown so the job is released for Retry-After. In the request, the objects not yet sent are queued as a job
+     * delayed by Retry-After (or marked failed when queueing is off), so a "Queued" status always has a job behind it.
+     *
+     * @throws RateLimitedException only when $inQueue is true.
      */
-    public function sync(Model $record, bool $force = false, ?array $objects = null, int $depth = 0): SyncResult
+    public function sync(Model $record, bool $force = false, ?array $objects = null, int $depth = 0, bool $inQueue = false): SyncResult
     {
         $result = new SyncResult;
         $driver = $this->crm->driver();
         $synced = [];
+        $mappings = array_values(array_filter(
+            $this->crm->mappingsFor($record),
+            fn (CrmMapping $m): bool => $objects === null || in_array($m->getObject(), $objects, true),
+        ));
 
-        foreach ($this->crm->mappingsFor($record) as $mapping) {
+        foreach ($mappings as $index => $mapping) {
             $object = $mapping->getObject();
-
-            if ($objects !== null && ! in_array($object, $objects, true)) {
-                continue;
-            }
 
             $link = CrmSyncLink::for($record, $object, $driver->name());
 
@@ -79,11 +83,19 @@ class RecordSyncer
             try {
                 $remoteId = $driver->upsert($object, $properties, $link->remote_id, $identity);
             } catch (RateLimitedException $e) {
-                $link->status = CrmSyncLink::QUEUED;
-                $link->last_error = $e->getMessage();
-                $link->save();
+                if ($inQueue) {
+                    $link->status = CrmSyncLink::QUEUED;
+                    $link->last_error = $e->getMessage();
+                    $link->save();
 
-                throw $e;
+                    throw $e;
+                }
+
+                $remaining = array_map(fn (CrmMapping $m): string => $m->getObject(), array_slice($mappings, $index));
+                $this->deferAfterRateLimit($record, $remaining, $force, $e, $result);
+
+                // The deferred job sends the rest and creates the associations.
+                return $result;
             } catch (CrmException $e) {
                 $this->fail($link, $result, $object, $e->getMessage());
 
@@ -103,15 +115,41 @@ class RecordSyncer
             $synced[$object] = $remoteId;
         }
 
-        $this->associate($record, $synced, $result, $depth);
+        $this->associate($record, $synced, $result, $depth, $inQueue);
 
         return $result;
     }
 
     /**
+     * @param  array<int, string>  $objects
+     */
+    protected function deferAfterRateLimit(Model $record, array $objects, bool $force, RateLimitedException $e, SyncResult $result): void
+    {
+        $queueing = (bool) config('crm-sync.queue.enabled', true);
+
+        foreach ($objects as $object) {
+            $link = CrmSyncLink::for($record, $object, $this->crm->driver()->name());
+
+            if ($queueing) {
+                $link->status = CrmSyncLink::QUEUED;
+                $link->last_error = $e->getMessage();
+                $link->save();
+                $result->deferred[] = $object;
+            } else {
+                $this->fail($link, $result, $object, $e->getMessage());
+            }
+        }
+
+        if ($queueing) {
+            $this->crm->dispatchJob($record, $force, $objects, $e->retryAfter);
+            $result->warnings[] = __('filament-crm-sync::crm-sync.result.deferred', ['seconds' => $e->retryAfter]);
+        }
+    }
+
+    /**
      * @param  array<string, string>  $synced  object => CRM id of this record's synced objects
      */
-    protected function associate(Model $record, array $synced, SyncResult $result, int $depth): void
+    protected function associate(Model $record, array $synced, SyncResult $result, int $depth, bool $inQueue = false): void
     {
         $driver = $this->crm->driver();
 
@@ -126,7 +164,7 @@ class RecordSyncer
                 $targets = $relation === null ? [$record] : $this->related($record, $relation);
 
                 foreach ($targets as $target) {
-                    $toId = $this->remoteIdFor($target, $to, $target === $record ? $synced : null, $depth);
+                    $toId = $this->remoteIdFor($target, $to, $target === $record ? $synced : null, $depth, $inQueue);
 
                     if ($toId === null) {
                         $result->warnings[] = __('filament-crm-sync::crm-sync.result.association_skipped', [
@@ -140,7 +178,11 @@ class RecordSyncer
                     try {
                         $driver->associate($from, $synced[$from], $to, $toId);
                     } catch (RateLimitedException $e) {
-                        throw $e;
+                        if ($inQueue) {
+                            throw $e;
+                        }
+
+                        $result->warnings[] = __('filament-crm-sync::crm-sync.result.association_failed', ['message' => $e->getMessage()]);
                     } catch (CrmException $e) {
                         report($e);
                         $result->warnings[] = __('filament-crm-sync::crm-sync.result.association_failed', ['message' => $e->getMessage()]);
@@ -155,7 +197,7 @@ class RecordSyncer
      *
      * @param  array<string, string>|null  $syncedNow
      */
-    protected function remoteIdFor(Model $target, string $object, ?array $syncedNow, int $depth): ?string
+    protected function remoteIdFor(Model $target, string $object, ?array $syncedNow, int $depth, bool $inQueue = false): ?string
     {
         if ($syncedNow !== null) {
             return $syncedNow[$object] ?? null;
@@ -171,7 +213,7 @@ class RecordSyncer
             return null;
         }
 
-        return $this->sync($target, false, [$object], $depth + 1)->synced[$object] ?? $this->crm->link($target, $object)?->remote_id;
+        return $this->sync($target, false, [$object], $depth + 1, $inQueue)->synced[$object] ?? $this->crm->link($target, $object)?->remote_id;
     }
 
     /**

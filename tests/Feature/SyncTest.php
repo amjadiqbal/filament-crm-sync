@@ -194,3 +194,42 @@ it('keys links by string so UUID keys work too', function (): void {
     expect(CrmSyncLink::query()->first()->syncable_id)->toBe((string) $lead->id)
         ->and($lead->crmSyncLinks()->count())->toBe(1);
 });
+
+it('queues a delayed job when an in-request sync hits a long rate limit, so Queued is true', function (): void {
+    Queue::fake();
+    Http::fake(['api.hubapi.com/*' => Http::response(HubSpot::error(429, 'limit', 'RATE_LIMITS'), 429, ['Retry-After' => '30'])]);
+    $lead = $this->makeLead();
+
+    $result = crm()->syncNow($lead);
+
+    expect($result->ok())->toBeTrue()
+        ->and($result->deferred)->toBe(['contact', 'company'])
+        ->and(collect(crm()->links($lead))->pluck('status')->unique()->all())->toBe(['queued']);
+
+    Queue::assertPushed(SyncRecordToCrm::class, fn (SyncRecordToCrm $job): bool => $job->record->is($lead)
+        && $job->objects === ['contact', 'company'] && $job->force && $job->delay === 30);
+});
+
+it('marks objects failed after a long rate limit when queueing is off', function (): void {
+    Queue::fake();
+    config()->set('crm-sync.queue.enabled', false);
+    Http::fake(['api.hubapi.com/*' => Http::response(HubSpot::error(429, 'limit', 'RATE_LIMITS'), 429, ['Retry-After' => '30'])]);
+    $lead = $this->makeLead(['company_name' => null]);
+
+    $result = crm()->syncNow($lead);
+
+    expect($result->failed)->toHaveKey('contact')
+        ->and(crm()->link($lead, 'contact')->status)->toBe('failed');
+    Queue::assertNothingPushed();
+});
+
+it('removes a record\'s links when it is deleted', function (): void {
+    fakeHubSpot();
+    $lead = $this->makeLead();
+    crm()->syncNow($lead);
+    expect(CrmSyncLink::query()->count())->toBe(2);
+
+    $lead->delete();
+
+    expect(CrmSyncLink::query()->count())->toBe(0);
+});

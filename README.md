@@ -29,7 +29,8 @@ page. It works with Filament 4 and 5.
   (`company.name`) or closure. Dates, booleans, enums and lists are converted to the format HubSpot takes.
 - **Idempotent upserts.** Each record remembers its HubSpot ID. Contacts are matched by email with HubSpot's batch
   upsert; companies and deals by any property you choose (for example `domain`), else by the stored ID. Re-syncing
-  never creates duplicates, and unchanged records are skipped.
+  never creates duplicates. Automatic syncs (on save, or `CrmSync::queue()` from your code) skip records whose values
+  have not changed; the Sync actions, the bulk action and Retry always send.
 - **Associations.** Associate the contact with its company, or a deal with the lead it belongs to. A related record that
   was never synced is synced first.
 - **Manual and queued sync.** A "Sync to HubSpot" row and page action (runs at once and shows the result), a bulk
@@ -38,7 +39,7 @@ page. It works with Filament 4 and 5.
 - **Status in your tables.** A column shows Synced, Queued, Failed or Not synced, with the time or the error.
 - **The HubSpot record in your panel.** Two widgets for a View or Edit page: the record's current HubSpot values, and its
   recent notes, emails, calls, meetings and tasks. Plus an "Open in HubSpot" action.
-- **A CRM sync page.** Test the connection, check that every mapped property exists and is writable in your HubSpot
+- **A CRM sync page.** Test the connection, check that mapped properties exist and are writable in your HubSpot
   account, and see every sync with its status and error, with retry.
 
 Your own HubSpot account is used through a private-app token you create. The token is read from your `.env`, sent
@@ -156,12 +157,14 @@ app(CrmSync::class)->map(Order::class, fn () => [
 | `identifyBy($property, $value = null)` | Finds an existing record before creating one. Contacts by `email` use HubSpot's upsert; other properties are searched. Without it, only the stored ID matches. |
 | `fields([...])` | HubSpot property => attribute, dot path or closure |
 | `associate($object, $relation = null)` | Associate with the related model's synced record, or with this model's own mapping of `$object` |
-| `when(fn ($model) => bool)` | Only sync matching records (others are skipped and logged as skipped) |
+| `when(fn ($model) => bool)` | Only sync matching records. Others are not sent and get no sync-log row; a manual Sync says "skipped by its condition" |
 | `syncOnSave()` | Queue a sync on every save (off by default) |
 | `keepNulls()` | Send empty values, clearing the HubSpot property, instead of leaving it alone |
 
 Use HubSpot's internal property names (`firstname`, not "First name"). **Check mappings** on the CRM sync page lists
-any mapped property your account doesn't have, or that is read-only.
+any mapped property your account doesn't have, or that is read-only. It checks models mapped with `CrmSync::map()`,
+and models that implement `SyncsToCrm` once they appear in the sync log (after their first sync); the page cannot
+find a `SyncsToCrm` model that was never synced.
 
 ## Add the UI to your resources
 
@@ -229,8 +232,11 @@ to run everything in the request instead.
 HubSpot allows private apps 100 to 190 requests per 10 seconds, depending on your plan. A sync makes one to four
 requests. Queued syncs start at most `queue.jobs_per_second` (default 4) per second across workers. On a 429, a
 queued job is released for HubSpot's `Retry-After` (10 seconds when absent, an hour for the daily limit) and keeps
-trying for 6 hours; a sync in the request waits up to `max_wait_seconds` (10) and retries twice. Network errors and
-5xx responses are retried twice. Manual syncs are limited to 20 per user per minute
+trying for 6 hours. A sync in the request waits up to `max_wait_seconds` (10) and retries twice; when HubSpot asks
+for a longer wait (or the daily limit is reached), the objects not yet sent are queued as a job delayed by
+`Retry-After` and shown as Queued (with queueing off, they are marked Failed). Network errors and 5xx responses are
+retried twice. A HubSpot error such as an invalid property value marks that object Failed at once; the job gives up
+only after 6 hours of rate limits or 3 unexpected exceptions. Manual syncs are limited to 20 per user per minute
 (`CrmSyncPlugin::make()->syncsPerMinute(...)`).
 
 Publish the config to change these:
@@ -256,7 +262,7 @@ CrmSyncPlugin::make()->authorizeUsing(fn (string $ability, ?Model $record, $user
 ## What it does not do (yet)
 
 - It pushes from your app to HubSpot only. Changes made in HubSpot do not come back, and deleting a local record does
-  not delete or archive it in HubSpot.
+  not delete or archive it in HubSpot (its sync-log rows are removed; with soft deletes, on force delete).
 - Mapping is code-only; there is no mapping editor in the panel.
 - HubSpot is the only driver. The driver contract (`AmjadIqbal\FilamentCrmSync\Contracts\CrmDriver`, registered with
   `app(CrmSync::class)->extend('name', fn (array $config) => new MyDriver($config))`) is there so others can be added.

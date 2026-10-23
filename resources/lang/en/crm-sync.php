@@ -56,12 +56,15 @@ return [
         'skipped' => ':count records were skipped (no mapping or not allowed).',
         'bulk_failed' => ':count records failed; see the CRM sync page.',
         'throttled' => 'Too many syncs. Try again in :seconds seconds.',
+        'deferred' => ':crm rate limit reached: queued to retry',
     ],
 
     'result' => [
         'synced' => ':object synced (ID :id).',
         'unchanged' => ':object unchanged.',
         'skipped' => ':object skipped by its condition.',
+        'queued' => ':object queued.',
+        'deferred' => 'The CRM rate limit was reached; the rest is queued to retry in :seconds seconds.',
         'association_skipped' => 'The :from was not associated with a :to: that record is not synced.',
         'association_failed' => 'Association failed: :message',
     ],

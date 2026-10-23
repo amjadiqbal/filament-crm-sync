@@ -136,6 +136,8 @@ class CrmSync
     }
 
     /**
+     * Queue syncs on save for mappings that ask for it, and drop a record's links when it is deleted.
+     *
      * @param  class-string<Model>  $model
      */
     public function listenForSaves(string $model): void
@@ -156,6 +158,18 @@ class CrmSync
             if ($objects !== []) {
                 $this->queue($record, objects: $objects);
             }
+        });
+
+        // A deleted record's links go too (the CRM record stays). Soft deletes keep them until a force delete.
+        Event::listen("eloquent.deleted: {$model}", function (Model $record): void {
+            if (method_exists($record, 'isForceDeleting') && ! $record->isForceDeleting()) {
+                return;
+            }
+
+            CrmSyncLink::query()
+                ->where('syncable_type', $record->getMorphClass())
+                ->where('syncable_id', (string) $record->getKey())
+                ->delete();
         });
     }
 
@@ -190,6 +204,18 @@ class CrmSync
             $link->save();
         }
 
+        $this->dispatchJob($record, $force, $objects);
+
+        return null;
+    }
+
+    /**
+     * Dispatch the sync job on the configured connection and queue, optionally delayed.
+     *
+     * @param  array<int, string>|null  $objects
+     */
+    public function dispatchJob(Model $record, bool $force = false, ?array $objects = null, int $delaySeconds = 0): void
+    {
         $job = new SyncRecordToCrm($record, $force, $objects);
 
         if (filled($connection = config('crm-sync.queue.connection'))) {
@@ -200,9 +226,11 @@ class CrmSync
             $job->onQueue((string) $queue);
         }
 
-        dispatch($job)->afterCommit();
+        if ($delaySeconds > 0) {
+            $job->delay($delaySeconds);
+        }
 
-        return null;
+        dispatch($job)->afterCommit();
     }
 
     /**

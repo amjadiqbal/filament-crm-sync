@@ -25,6 +25,13 @@ class SyncResult
     public array $skipped = [];
 
     /**
+     * Objects queued for later after a rate limit (in-request syncs only).
+     *
+     * @var array<int, string>
+     */
+    public array $deferred = [];
+
+    /**
      * @var array<string, string>
      */
     public array $failed = [];
@@ -53,6 +60,10 @@ class SyncResult
 
         foreach ($this->skipped as $object) {
             $parts[] = __('filament-crm-sync::crm-sync.result.skipped', ['object' => __("filament-crm-sync::crm-sync.objects.{$object}")]);
+        }
+
+        foreach ($this->deferred as $object) {
+            $parts[] = __('filament-crm-sync::crm-sync.result.queued', ['object' => __("filament-crm-sync::crm-sync.objects.{$object}")]);
         }
 
         foreach ($this->failed as $object => $message) {

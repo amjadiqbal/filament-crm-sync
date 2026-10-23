@@ -195,3 +195,25 @@ it('throttles manual syncs per user', function (): void {
         CrmSyncPlugin::get()->syncsPerMinute(20);
     }
 });
+
+it('tells the user when an in-request sync was queued after a rate limit', function (): void {
+    Queue::fake();
+    Http::fake(['api.hubapi.com/*' => Http::response(HubSpot::error(429, 'limit', 'RATE_LIMITS'), 429, ['Retry-After' => '30'])]);
+    $lead = $this->makeLead();
+
+    livewire(ListLeads::class)
+        ->callTableAction('syncToCrm', $lead)
+        ->assertNotified('HubSpot rate limit reached: queued to retry');
+
+    Queue::assertPushed(SyncRecordToCrm::class, 1);
+});
+
+it('hides the bulk action from users who may not sync', function (): void {
+    CrmSyncPlugin::get()->authorizeUsing(fn (string $ability): bool => $ability !== 'sync');
+
+    try {
+        livewire(ListLeads::class)->assertTableBulkActionHidden('syncToCrmBulk');
+    } finally {
+        CrmSyncPlugin::get()->authorizeUsing(null);
+    }
+});

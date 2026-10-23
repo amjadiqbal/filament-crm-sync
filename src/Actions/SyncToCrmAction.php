@@ -62,8 +62,14 @@ class SyncToCrmAction extends Action
                     return;
                 }
 
+                $title = match (true) {
+                    ! $result->ok() => Ui::t('notifications.failed', ['crm' => Ui::crmLabel()]),
+                    $result->deferred !== [] => Ui::t('notifications.deferred', ['crm' => Ui::crmLabel()]),
+                    default => Ui::t('notifications.synced', ['crm' => Ui::crmLabel()]),
+                };
+
                 Notification::make()
-                    ->title($result->ok() ? Ui::t('notifications.synced', ['crm' => Ui::crmLabel()]) : Ui::t('notifications.failed', ['crm' => Ui::crmLabel()]))
+                    ->title($title)
                     ->body($result->summary())
                     ->{$result->ok() ? 'success' : 'danger'}()
                     ->send();

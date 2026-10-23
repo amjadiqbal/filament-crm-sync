@@ -29,6 +29,7 @@ class SyncToCrmBulkAction extends BulkAction
         $this->label(fn (): string => Ui::t('actions.sync', ['crm' => Ui::crmLabel()]))
             ->icon(Heroicon::OutlinedArrowPathRoundedSquare)
             ->color('gray')
+            ->visible(fn (): bool => CrmSyncPlugin::get()->can('sync'))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedArrowPathRoundedSquare)
             ->modalIconColor('gray')
