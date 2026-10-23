@@ -16,7 +16,12 @@ page. It works with Filament 4 and 5.
 [![PHP Version](https://img.shields.io/packagist/php-v/amjadiqbal/filament-crm-sync?style=flat-square)](https://packagist.org/packages/amjadiqbal/filament-crm-sync)
 [![License](https://img.shields.io/packagist/l/amjadiqbal/filament-crm-sync.svg?style=flat-square)](LICENSE.md)
 
-<!-- screenshots -->
+![The sync status column on a Filament leads table after a bulk sync to HubSpot](https://raw.githubusercontent.com/amjadiqbal/filament-crm-sync/main/art/screenshots/leads-light.png)
+
+<p align="center">
+  <img alt="A lead's page with its HubSpot record and recent HubSpot activity" src="https://raw.githubusercontent.com/amjadiqbal/filament-crm-sync/main/art/screenshots/record-light.png" width="49%">
+  <img alt="The leads table in dark mode" src="https://raw.githubusercontent.com/amjadiqbal/filament-crm-sync/main/art/screenshots/leads-dark.png" width="49%">
+</p>
 
 ## What it does
 
@@ -165,6 +170,7 @@ use AmjadIqbal\FilamentCrmSync\Actions\OpenInCrmAction;
 use AmjadIqbal\FilamentCrmSync\Actions\SyncToCrmAction;
 use AmjadIqbal\FilamentCrmSync\Actions\SyncToCrmBulkAction;
 use AmjadIqbal\FilamentCrmSync\Tables\CrmSyncStatusColumn;
+use Filament\Actions\ActionGroup;
 
 public static function table(Table $table): Table
 {
@@ -174,8 +180,11 @@ public static function table(Table $table): Table
             CrmSyncStatusColumn::make(),
         ])
         ->recordActions([
-            SyncToCrmAction::make(),         // runs now; ->queue() to queue it instead
-            OpenInCrmAction::make(),
+            // ... your View / Edit actions
+            ActionGroup::make([                  // keeps the row narrow next to your own actions
+                SyncToCrmAction::make(),         // runs now; ->queue() to queue it instead
+                OpenInCrmAction::make(),
+            ]),
         ])
         ->toolbarActions([
             SyncToCrmBulkAction::make(),     // queues the selection
