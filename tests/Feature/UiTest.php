@@ -113,7 +113,7 @@ it('shows an empty state before the first sync, and the error when HubSpot fails
     livewire(CrmRecordWidget::class, ['record' => $lead])
         ->assertSee('Could not load the CRM data')
         ->assertSee('rejected the token')
-        ->assertDontSee('pat-na1');
+        ->assertDontSee('pat-test');
 });
 
 it('lists every sync on the log page, filters and retries', function (): void {

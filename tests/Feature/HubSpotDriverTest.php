@@ -114,7 +114,7 @@ it('turns 401 and 403 into readable messages and never shows the token', functio
     try {
         hubspot()->upsert('deal', ['dealname' => 'x']);
     } catch (CrmException $e) {
-        expect($e->getMessage())->toContain('crm.objects.deals.write')->not->toContain(TestCase::TOKEN)->not->toContain('pat-na1');
+        expect($e->getMessage())->toContain('crm.objects.deals.write')->not->toContain(TestCase::TOKEN)->not->toContain('pat-test');
     }
 });
 
