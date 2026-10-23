@@ -23,6 +23,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
@@ -254,7 +255,10 @@ class CrmSyncLog extends Page implements HasTable
                     ->deselectRecordsAfterCompletion()
                     ->action(fn (Collection $records) => $this->retry($records)),
             ])
-            ->defaultSort('updated_at', 'desc')
+            // Failures first, then queued, then the most recently updated.
+            ->defaultSort(fn (Builder $query): Builder => $query
+                ->orderByRaw("case status when 'failed' then 0 when 'queued' then 1 else 2 end")
+                ->orderByDesc('updated_at'))
             ->emptyStateIcon(Heroicon::OutlinedArrowPathRoundedSquare)
             ->emptyStateHeading(Ui::t('page.empty'))
             ->emptyStateDescription(Ui::t('page.empty_description'));
