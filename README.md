@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/amjadiqbal/filament-crm-sync/main/art/banner-dark.png">
-    <img alt="CRM Sync: push Filament records to your CRM as leads" src="https://raw.githubusercontent.com/amjadiqbal/filament-crm-sync/main/art/banner-light.png" width="100%">
+    <img alt="CRM Sync for Filament: a rotary card file of the demo leads, Jane Cooper in front synced to HubSpot, Jenny Wilson pulled up because her sync failed" src="https://raw.githubusercontent.com/amjadiqbal/filament-crm-sync/main/art/banner-light.png" width="100%">
   </picture>
 </p>
 

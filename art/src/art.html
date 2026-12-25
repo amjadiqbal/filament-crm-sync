@@ -1,0 +1,95 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- CRM Sync art. Concept: a rotary card file. Every lead from the README demo is a card; Jane Cooper's card is in
+     front with the values that reached HubSpot; Jenny Wilson's card is pulled up because her sync failed.
+     Variants: #hero, #hero-dark (2560x1280), #social (1280x640), #dir (2560x1440). See CONCEPT.md. -->
+<style>
+  @font-face { font-family:"Syne"; src:url(fonts/Syne.ttf); font-weight:400 800; }
+  @font-face { font-family:"JB"; src:url(fonts/JetBrainsMono.ttf); font-weight:100 800; }
+  :root { --g:#0038FF; --t:#FFFFFF; --ink:#0A1240; --wheel:#0A1240; --rim:#FFFFFF; --shadow:rgba(5,10,60,.35); }
+  body.dark { --g:#0A1240; --wheel:#0038FF; --shadow:rgba(0,0,0,.5); }
+  * { margin:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:var(--g); }
+  #stage { position:absolute; left:0; top:0; width:2560px; transform-origin:0 0; color:var(--t); font-family:"Syne"; }
+  .abs { position:absolute; }
+  .name { font-weight:800; line-height:.9; letter-spacing:-.02em; }
+  .sub { font-weight:500; line-height:1.25; }
+  .facts { font-weight:600; line-height:1.4; }
+  .facts code { font-family:"JB"; font-weight:500; font-size:.72em; }
+  .maker { position:absolute; font-family:"JB"; font-weight:500; color:var(--t); }
+  #file { position:absolute; width:1200px; height:1180px; transform-origin:0 0; }
+  .card { position:absolute; background:#FFFFFF; border:5px solid var(--ink); border-radius:18px; color:var(--ink); }
+  .tab { position:absolute; top:-50px; height:54px; padding:8px 26px 0; border:5px solid var(--ink); border-bottom:0; border-radius:14px 14px 0 0; font-weight:700; font-size:28px; white-space:nowrap; }
+  .tab.w { background:#FFFFFF; color:var(--ink); }
+  .tab.k { background:var(--ink); color:#FFFFFF; }
+  .card .note { position:absolute; left:40px; top:26px; font-weight:600; font-size:28px; }
+  .front { padding:38px 48px; }
+  .front h2 { font-weight:800; font-size:66px; line-height:1; letter-spacing:-.01em; }
+  .front .role { font-weight:500; font-size:32px; margin-top:8px; }
+  .front .ok { position:absolute; right:44px; top:46px; font-weight:700; font-size:26px; text-align:right; line-height:1.3; }
+  .front .f { display:grid; grid-template-columns:200px 1fr; font-size:29px; padding:10px 0; border-bottom:3px solid #D4DAF5; }
+  .front .f span:first-child { font-weight:500; color:#4A5486; }
+  .front .f span:last-child { font-weight:600; }
+  .front .assoc { font-weight:600; font-size:25px; margin-top:16px; color:#4A5486; }
+  .front .slot { position:absolute; left:50%; bottom:-5px; width:150px; height:40px; margin-left:-75px; background:var(--g); border:5px solid var(--ink); border-bottom:0; border-radius:20px 20px 0 0; }
+  #mech { position:absolute; left:0; top:0; overflow:visible; }
+</style></head>
+<body>
+<div id="stage">
+  <div class="abs name" id="name">CRM<br>Sync</div>
+  <div class="abs sub" id="sub">Your Filament records, sent to<br>HubSpot as contacts, companies<br>and deals.</div>
+  <div class="abs facts" id="facts">Free · MIT · Filament 4 and 5<br><code>composer require amjadiqbal/filament-crm-sync</code></div>
+  <div id="file"></div>
+  <div class="maker" id="maker">amjadiqbal / filament</div>
+</div>
+<script>
+  // Per variant, in stage units (2560 wide). file = [x, y, scale].
+  const V = {
+    hero:   { k:1,  h:1280, name:[150,230,250], sub:[158,780,50], facts:null, file:[1300,50,.94], maker:[150,1196,24] },
+    social: { k:.5, h:1280, name:[130,230,280], sub:[138,860,58], facts:null, file:[1330,40,.95], maker:[130,1200,30] },
+    dir:    { k:1,  h:1440, name:[150,230,250], sub:[158,780,50], facts:[158,1060,44], file:[1300,140,.94], maker:[150,1356,24] },
+  };
+  V['hero-dark'] = { ...V.hero, dark:true };
+  const v = V[location.hash.slice(1) || 'hero'];
+  if (v.dark) document.body.classList.add('dark');
+  const $ = id => document.getElementById(id);
+  $('stage').style.transform = `scale(${v.k})`; $('stage').style.height = v.h + 'px';
+  const put = (id, a, prop) => { const e = $(id); if (!a) { e.style.display = 'none'; return; } e.style.left = a[0]+'px'; e.style.top = a[1]+'px'; if (a[2] && prop) e.style[prop] = a[2] + 'px'; };
+  put('name', v.name, 'fontSize'); put('sub', v.sub, 'fontSize'); put('facts', v.facts, 'fontSize');
+  const mk = $('maker'); mk.style.left = v.maker[0]+'px'; mk.style.top = v.maker[1]+'px'; mk.style.fontSize = v.maker[2]+'px';
+  const F = $('file'); F.style.left = v.file[0]+'px'; F.style.top = v.file[1]+'px'; F.style.transform = `scale(${v.file[2]})`;
+
+  // the README demo's leads, back to front; Jane Cooper is the front card
+  const back = [['Guy Hawkins','w',2],['Jenny Wilson','k',1,true],['Leslie Alexander','w',0],['Brooklyn Simmons','k',2],['Cameron Williamson','w',1],['Esther Howard','k',0],['Wade Warren','w',2]];
+  const FX = 190, FY = 600, FW = 820, FH = 500;
+  let html = '';
+  back.forEach(([nm, kind, pos, failed], k) => {
+    const d = back.length - k, inset = d*16, top = FY - d*60 - (failed ? 190 : 0);
+    const left = FX + inset, w = FW - 2*inset;
+    const tabX = 36 + pos * (w - 380) / 2;
+    html += `<div class="card" style="left:${left}px;top:${top}px;width:${w}px;height:${FH}px">` +
+      `<div class="tab ${kind}" style="left:${tabX}px">${nm}${failed ? ' · failed' : ''}</div>` +
+      (failed ? `<div class="note">The “email” value is empty, so the record<br>cannot be matched. <b>Retry</b> after a fix.</div>` : '') + `</div>`;
+  });
+  html += `<div class="card front" style="left:${FX}px;top:${FY}px;width:${FW}px;height:${FH}px">
+      <div class="tab k" style="left:36px">Jane Cooper · ✓ synced 7 seconds ago</div>
+      <h2>Jane Cooper</h2><div class="role">Head of Operations · Acme Inc</div>
+      <div style="margin-top:22px">
+        <div class="f"><span>email</span><span>jane.cooper@acme.test</span></div>
+        <div class="f"><span>phone</span><span>+1 555 0125</span></div>
+        <div class="f"><span>lead status</span><span>OPEN</span></div>
+      </div>
+      <div class="assoc">Contact  ↔  Company Acme Inc (acme.test)</div>
+      <div class="slot"></div></div>`;
+  // wheels, spindle and base
+  const cs = getComputedStyle(document.body), wheel = cs.getPropertyValue('--wheel').trim(), ink = cs.getPropertyValue('--ink').trim();
+  const wy = FY + FH - 70, base = FY + FH + 40;
+  html += `<svg id="mech" width="1200" height="1180" viewBox="0 0 1200 1180">
+      <path d="M 70 ${base+70} L 130 ${base-10} L 1070 ${base-10} L 1130 ${base+70} Z" fill="${wheel}" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+      ${[110, 1090].map(x => `<circle cx="${x}" cy="${wy}" r="128" fill="${wheel}" stroke="#FFFFFF" stroke-width="6"/>
+        <circle cx="${x}" cy="${wy}" r="92" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="16 14"/>
+        <circle cx="${x}" cy="${wy}" r="34" fill="#FFFFFF"/><circle cx="${x}" cy="${wy}" r="12" fill="${ink}"/>`).join('')}
+    </svg>`;
+  F.innerHTML = html;
+</script>
+</body></html>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- CRM Sync icon: a rotary card file, one card pulled up. -->
+  <rect width="512" height="512" rx="112" fill="#0038FF"/>
+  <rect x="132" y="96" width="248" height="190" rx="16" fill="#FFFFFF" stroke="#0A1240" stroke-width="12"/>
+  <path d="M164 96 V74 a10 10 0 0 1 10 -10 H262 a10 10 0 0 1 10 10 V96" fill="#0A1240"/>
+  <rect x="112" y="176" width="288" height="190" rx="16" fill="#FFFFFF" stroke="#0A1240" stroke-width="12"/>
+  <polygon points="96,450 124,404 388,404 416,450" fill="#0A1240" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+  <circle cx="96" cy="350" r="56" fill="#0A1240" stroke="#FFFFFF" stroke-width="9"/>
+  <circle cx="96" cy="350" r="16" fill="#FFFFFF"/>
+  <circle cx="416" cy="350" r="56" fill="#0A1240" stroke="#FFFFFF" stroke-width="9"/>
+  <circle cx="416" cy="350" r="16" fill="#FFFFFF"/>
+  <rect x="100" y="216" width="312" height="190" rx="18" fill="#FFFFFF" stroke="#0A1240" stroke-width="12"/>
+  <rect x="134" y="256" width="150" height="22" rx="5" fill="#0A1240"/>
+  <rect x="134" y="300" width="232" height="12" rx="4" fill="#0A1240"/>
+  <rect x="134" y="332" width="190" height="12" rx="4" fill="#0A1240"/>
+</svg>
